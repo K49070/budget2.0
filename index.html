@@ -1,0 +1,1017 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Budget Planner</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+body{background:#f4f6f9;color:#222;transition:.3s}
+body.dark{background:#171d2b;color:#eee}
+body.dark .card,body.dark .form-box,body.dark .box,body.dark .suggestions-box,body.dark .login-box{background:#252e40;color:#eee}
+body.dark input,body.dark select{background:#303b50;color:white;border-color:#536078}
+body.dark th{background:#303b50;color:white}
+body.dark td{border-color:#465168}
+body.dark .suggestion-item{background:#303b50;color:#eee}
+body.dark h2,body.dark .suggestions-box h2{color:#b9c5ff}
+#loginPage{min-height:100vh;display:flex;justify-content:center;align-items:center;background:#243b55}
+.login-box{width:400px;background:white;padding:40px;border-radius:15px;box-shadow:0 10px 30px #0004}
+.login-box h1{text-align:center;color:#243b55;margin-bottom:10px}
+.login-box p{text-align:center;color:#666;margin-bottom:25px}
+.login-box input{width:100%;padding:13px;margin:8px 0;border:1px solid #ccc;border-radius:7px;font-size:16px}
+.login-btn{width:100%;padding:13px;background:#243b55;color:white;border:0;border-radius:7px;font-size:16px;cursor:pointer;margin-top:10px}
+.register-btn{background:#6f42c1}
+#loginMessage{text-align:center;margin-top:15px}
+#dashboard{display:none}
+header{background:#243b55;color:white;padding:20px;text-align:center;position:relative}
+header h1{margin-bottom:8px}
+.user-info{position:absolute;right:25px;top:25px}
+.logout-btn,.theme-btn{background:#dc3545;color:white;border:0;padding:9px 15px;border-radius:6px;cursor:pointer}
+.theme-btn{background:#6f42c1}
+.container{width:90%;max-width:1300px;margin:25px auto}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-bottom:25px}
+.card,.form-box,.box,.suggestions-box{background:white;padding:25px;border-radius:12px;box-shadow:0 3px 10px #0002}
+.card h3{color:#555;margin-bottom:12px}
+.card p{font-size:28px;font-weight:bold}
+.income{color:#16803c}.expense{color:#d62828}.balance{color:#2563eb}.saving{color:#8b5cf6}
+.forms,.content{display:grid;grid-template-columns:1fr 1fr;gap:25px}
+.form-box h2,.box h2,.suggestions-box h2{margin-bottom:20px;color:#243b55}
+.form-box input,.form-box select,.extra-input{width:100%;padding:13px;margin:8px 0;border:1px solid #ccc;border-radius:7px;font-size:15px}
+.form-box button,.main-btn{width:100%;padding:13px;border:0;border-radius:7px;background:#243b55;color:white;cursor:pointer;font-size:16px;margin-top:8px}
+.box,.suggestions-box{margin-top:25px}
+.goal-progress{width:100%;height:22px;background:#ddd;border-radius:12px;overflow:hidden;margin-top:15px}
+.progress{height:100%;width:0%;background:#8b5cf6;transition:width .5s}
+.alert,.notice{padding:15px;margin-top:15px;border-radius:8px;display:none;background:#fff3cd;color:#856404}
+.notice{display:block}
+.suggestion-item{background:#f4f6f9;border-left:5px solid #8b5cf6;padding:14px 16px;margin:10px 0;border-radius:7px;line-height:1.5}
+.no-suggestion{color:#555;line-height:1.5}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{padding:12px;border-bottom:1px solid #ddd;text-align:left}
+th{background:#f1f3f5}
+.delete-btn{background:#dc3545;color:white;border:0;padding:7px 10px;border-radius:5px;cursor:pointer}
+.table-wrap{overflow-x:auto}
+.small-btn{padding:8px 12px;border:0;border-radius:5px;color:white;cursor:pointer;margin:3px}
+.green-btn{background:#16803c}
+.reminder-item{padding:13px;border-bottom:1px solid #ddd;line-height:1.8}
+footer{text-align:center;padding:20px;margin-top:30px;background:#243b55;color:white}
+.section-grid{display:grid;grid-template-columns:1fr 1fr;gap:25px}
+@media(max-width:900px){
+.cards{grid-template-columns:1fr 1fr}
+.forms,.content,.section-grid{grid-template-columns:1fr}
+.user-info{position:static;margin-top:15px}
+}
+@media(max-width:600px){
+.cards{grid-template-columns:1fr}
+.login-box{width:90%}
+.container{width:94%}
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN PAGE -->
+<div id="loginPage">
+<div class="login-box">
+<h1>💰 Budget Planner</h1>
+<p>Login to manage your budget</p>
+<input type="text" id="username" placeholder="Username">
+<input type="password" id="password" placeholder="Password">
+<button class="login-btn" onclick="login()">Login</button>
+<button class="login-btn register-btn" onclick="register()">Create Account</button>
+<div id="loginMessage"></div>
+</div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+
+<header>
+<h1>💰 Budget Planner</h1>
+<p>Manage your income, expenses and savings</p>
+<div class="user-info">
+Welcome, <strong id="displayUsername"></strong>
+<button class="theme-btn" onclick="toggleDark()">🌙 Theme</button>
+<button class="logout-btn" onclick="logout()">Logout</button>
+</div>
+</header>
+
+<div class="container">
+
+<!-- SUMMARY CARDS -->
+<div class="cards">
+<div class="card"><h3>Total Income</h3><p class="income">₹<span id="totalIncome">0</span></p></div>
+<div class="card"><h3>Total Expenses</h3><p class="expense">₹<span id="totalExpense">0</span></p></div>
+<div class="card"><h3>Balance</h3><p class="balance">₹<span id="balance">0</span></p></div>
+<div class="card"><h3>Savings Goal</h3><p class="saving">₹<span id="goalAmount">0</span></p></div>
+</div>
+
+<!-- INCOME AND EXPENSE -->
+<div class="forms">
+
+<div class="form-box">
+<h2>➕ Add Income</h2>
+<input type="text" id="incomeSource" placeholder="Income source">
+<input type="number" id="incomeAmount" min="0.01" placeholder="Amount">
+<label>Income Date</label>
+<input type="date" id="incomeDate">
+<button onclick="addIncome()">Add Income</button>
+</div>
+
+<div class="form-box">
+<h2>➖ Add Expense</h2>
+<input type="text" id="expenseName" placeholder="Expense name">
+<input type="number" id="expenseAmount" min="0.01" placeholder="Amount">
+<select id="expenseCategory">
+<option value="Food">Food</option>
+<option value="Transport">Transport</option>
+<option value="Education">Education</option>
+<option value="Shopping">Shopping</option>
+<option value="Bills">Bills</option>
+<option value="Entertainment">Entertainment</option>
+<option value="Health">Health</option>
+<option value="Other">Other</option>
+</select>
+<label>Expense Date</label>
+<input type="date" id="expenseDate">
+<button onclick="addExpense()">Add Expense</button>
+</div>
+
+</div>
+
+<!-- SAVINGS GOAL -->
+<div class="box">
+<h2>🎯 Savings Goal</h2>
+<input type="number" id="savingsGoal" min="0.01" placeholder="Enter savings goal" class="extra-input">
+<button class="main-btn" onclick="setGoal()">Set Savings Goal</button>
+<div class="goal-progress"><div class="progress" id="progress"></div></div>
+<p style="margin-top:10px">Progress: <span id="progressText">0%</span></p>
+</div>
+
+<!-- MONTHLY BUDGET -->
+<div class="box">
+<h2>📅 Monthly Budget</h2>
+<label>Set monthly expense limit (₹)</label>
+<input type="number" id="monthlyBudget" min="0" placeholder="Enter monthly budget" class="extra-input">
+<button class="main-btn" onclick="setMonthlyBudget()">Save Monthly Budget</button>
+<p style="margin-top:15px">This month's expenses: <strong id="currentMonthExpense">₹0</strong></p>
+<div class="goal-progress"><div class="progress" id="monthlyProgress" style="background:#16803c"></div></div>
+<p id="monthlyBudgetText" style="margin-top:10px">Set your monthly budget.</p>
+</div>
+
+<!-- ALERTS -->
+<div class="alert" id="alert">
+⚠️ Warning: Your expenses are higher than your income!
+</div>
+<div id="budgetAlert"></div>
+<div id="billAlert"></div>
+
+<!-- SMART SUGGESTIONS -->
+<div class="suggestions-box">
+<h2>💡 Smart Expense Suggestions</h2>
+<div id="suggestions">
+<p class="no-suggestion">Add some expenses to receive spending suggestions.</p>
+</div>
+</div>
+
+<!-- MONTHLY REPORT -->
+<div class="box">
+<h2>📊 Monthly Report</h2>
+<label>Select Month</label>
+<input type="month" id="reportMonth" class="extra-input">
+<div class="cards" style="margin-top:15px">
+<div class="card"><h3>Income</h3><p class="income" id="reportIncome">₹0</p></div>
+<div class="card"><h3>Expenses</h3><p class="expense" id="reportExpense">₹0</p></div>
+<div class="card"><h3>Balance</h3><p class="balance" id="reportBalance">₹0</p></div>
+</div>
+</div>
+
+<!-- SEARCH AND FILTER -->
+<div class="box">
+<h2>🔎 Search & Filter Transactions</h2>
+<div class="forms">
+<div>
+<label>Search by name or category</label>
+<input type="text" id="searchInput" class="extra-input" placeholder="Search transactions..." oninput="updateTable()">
+</div>
+<div>
+<label>Filter transaction type</label>
+<select id="transactionFilter" class="extra-input" onchange="updateTable()">
+<option value="All">All Transactions</option>
+<option value="Income">Income</option>
+<option value="Expense">Expense</option>
+</select>
+</div>
+</div>
+<button class="main-btn" onclick="exportCSV()">⬇ Download CSV Report</button>
+</div>
+
+<!-- TRANSACTIONS AND CHART -->
+<div class="content">
+
+<div class="box">
+<h2>📋 Transactions</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Date</th><th>Type</th><th>Name</th><th>Category</th><th>Amount</th><th>Action</th>
+</tr>
+</thead>
+<tbody id="transactionTable"></tbody>
+</table>
+</div>
+</div>
+
+<div class="box">
+<h2>📊 Expense Distribution</h2>
+<canvas id="expenseChart"></canvas>
+</div>
+
+</div>
+
+<!-- BILL REMINDERS -->
+<div class="box">
+<h2>🔔 Bill Reminders</h2>
+<div class="forms">
+<div>
+<label>Bill Name</label>
+<input type="text" id="billName" class="extra-input" placeholder="Electricity / Rent">
+</div>
+<div>
+<label>Bill Amount (₹)</label>
+<input type="number" id="billAmount" min="0.01" class="extra-input" placeholder="Enter amount">
+</div>
+<div>
+<label>Due Date</label>
+<input type="date" id="billDate" class="extra-input">
+</div>
+<div style="display:flex;align-items:center">
+<button class="main-btn" onclick="addBill()">Add Bill Reminder</button>
+</div>
+</div>
+<div id="billList" style="margin-top:15px"></div>
+</div>
+
+</div>
+
+<footer><p>© 2026 Budget Planner</p></footer>
+</div>
+
+<script>
+
+/* ================= BASIC VARIABLES ================= */
+
+let income = 0;
+let expenses = [];
+let savingsGoal = 0;
+let transactions = [];
+let bills = [];
+let monthlyBudget = 0;
+let chart = null;
+
+const $ = id => document.getElementById(id);
+
+function today(){
+    const d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset()*60000)
+        .toISOString().slice(0,10);
+}
+
+function currentMonth(){
+    return today().slice(0,7);
+}
+
+function money(value){
+    return "₹" + Number(value || 0).toLocaleString("en-IN",{
+        minimumFractionDigits:2,
+        maximumFractionDigits:2
+    });
+}
+
+$("incomeDate").value = today();
+$("expenseDate").value = today();
+$("billDate").value = today();
+$("reportMonth").value = currentMonth();
+
+/* ================= LOGIN SYSTEM ================= */
+
+function register(){
+
+    let username = $("username").value.trim();
+    let password = $("password").value;
+
+    if(!username || !password){
+        showMessage("Please enter username and password.");
+        return;
+    }
+
+    if(password.length < 4){
+        showMessage("Password must contain at least 4 characters.");
+        return;
+    }
+
+    let existingUser = localStorage.getItem("budgetUsername");
+
+    if(existingUser === username){
+        showMessage("Username already exists. Please login.");
+        return;
+    }
+
+    localStorage.setItem("budgetUsername",username);
+    localStorage.setItem("budgetPassword",password);
+
+    showMessage("Account created successfully. You can now login.","green");
+}
+
+function login(){
+
+    let username = $("username").value.trim();
+    let password = $("password").value;
+
+    let savedUsername = localStorage.getItem("budgetUsername");
+    let savedPassword = localStorage.getItem("budgetPassword");
+
+    if(username === savedUsername && password === savedPassword){
+
+        $("loginPage").style.display = "none";
+        $("dashboard").style.display = "block";
+        $("displayUsername").innerText = username;
+
+        loadData();
+
+    }else{
+        showMessage("Invalid username or password.");
+    }
+}
+
+function showMessage(message,color="red"){
+    $("loginMessage").innerText = message;
+    $("loginMessage").style.color = color;
+}
+
+function logout(){
+
+    saveData();
+
+    $("dashboard").style.display = "none";
+    $("loginPage").style.display = "flex";
+    $("password").value = "";
+
+}
+
+/* ================= ADD INCOME ================= */
+
+function addIncome(){
+
+    let source = $("incomeSource").value.trim();
+    let amount = Number($("incomeAmount").value);
+    let date = $("incomeDate").value;
+
+    if(!source || !Number.isFinite(amount) || amount <= 0 || !date){
+        alert("Please enter valid income details.");
+        return;
+    }
+
+    income += amount;
+
+    transactions.push({
+        id:Date.now()+Math.random(),
+        type:"Income",
+        name:source,
+        category:"Income",
+        amount:amount,
+        date:date
+    });
+
+    $("incomeSource").value = "";
+    $("incomeAmount").value = "";
+    $("incomeDate").value = today();
+
+    saveData();
+    updateDashboard();
+}
+
+/* ================= ADD EXPENSE ================= */
+
+function addExpense(){
+
+    let name = $("expenseName").value.trim();
+    let amount = Number($("expenseAmount").value);
+    let category = $("expenseCategory").value;
+    let date = $("expenseDate").value;
+
+    if(!name || !Number.isFinite(amount) || amount <= 0 || !date){
+        alert("Please enter valid expense details.");
+        return;
+    }
+
+    expenses.push({
+        name:name,
+        amount:amount,
+        category:category,
+        date:date
+    });
+
+    transactions.push({
+        id:Date.now()+Math.random(),
+        type:"Expense",
+        name:name,
+        category:category,
+        amount:amount,
+        date:date
+    });
+
+    $("expenseName").value = "";
+    $("expenseAmount").value = "";
+    $("expenseDate").value = today();
+
+    saveData();
+    updateDashboard();
+}
+
+/* ================= SAVINGS GOAL ================= */
+
+function setGoal(){
+
+    let goal = Number($("savingsGoal").value);
+
+    if(!Number.isFinite(goal) || goal <= 0){
+        alert("Please enter a valid savings goal.");
+        return;
+    }
+
+    savingsGoal = goal;
+    $("savingsGoal").value = "";
+
+    saveData();
+    updateDashboard();
+}
+
+/* ================= MONTHLY BUDGET ================= */
+
+function setMonthlyBudget(){
+
+    let amount = Number($("monthlyBudget").value);
+
+    if(!Number.isFinite(amount) || amount <= 0){
+        alert("Please enter a valid monthly budget.");
+        return;
+    }
+
+    monthlyBudget = amount;
+
+    saveData();
+    updateDashboard();
+
+    alert("Monthly budget saved successfully!");
+}
+
+function updateMonthlyBudget(){
+
+    let month = currentMonth();
+
+    let monthExpenses = transactions
+        .filter(t => t.type === "Expense" && t.date && t.date.startsWith(month))
+        .reduce((sum,t) => sum + Number(t.amount),0);
+
+    $("currentMonthExpense").innerText = money(monthExpenses);
+
+    let percentage = monthlyBudget > 0
+        ? (monthExpenses / monthlyBudget) * 100
+        : 0;
+
+    $("monthlyProgress").style.width = Math.min(percentage,100) + "%";
+
+    if(monthlyBudget > 0){
+
+        $("monthlyBudgetText").innerText =
+            money(monthExpenses) + " / " + money(monthlyBudget) +
+            " (" + percentage.toFixed(1) + "% used)";
+
+        if(percentage >= 100){
+            $("monthlyProgress").style.background = "#dc3545";
+        }else if(percentage >= 80){
+            $("monthlyProgress").style.background = "#f0ad4e";
+        }else{
+            $("monthlyProgress").style.background = "#16803c";
+        }
+
+    }else{
+        $("monthlyBudgetText").innerText = "Set your monthly budget.";
+    }
+
+    let alertBox = $("budgetAlert");
+    alertBox.innerHTML = "";
+
+    if(monthlyBudget > 0 && percentage >= 100){
+        alertBox.innerHTML =
+            '<div class="notice">⚠️ Monthly budget exceeded! Reduce your spending.</div>';
+    }else if(monthlyBudget > 0 && percentage >= 80){
+        alertBox.innerHTML =
+            '<div class="notice">⚠️ You have used more than 80% of your monthly budget.</div>';
+    }
+}
+
+/* ================= DASHBOARD ================= */
+
+function updateDashboard(){
+
+    let totalExpense = expenses.reduce(
+        (sum,item) => sum + Number(item.amount),0
+    );
+
+    let balance = income - totalExpense;
+
+    $("totalIncome").innerText = income.toFixed(2);
+    $("totalExpense").innerText = totalExpense.toFixed(2);
+    $("balance").innerText = balance.toFixed(2);
+    $("goalAmount").innerText = savingsGoal.toFixed(2);
+
+    // Overspending alert
+    $("alert").style.display = totalExpense > income ? "block" : "none";
+
+    // Savings progress
+    let percentage = savingsGoal > 0
+        ? Math.max(0,(balance / savingsGoal) * 100)
+        : 0;
+
+    percentage = Math.min(percentage,100);
+
+    $("progress").style.width = percentage + "%";
+    $("progressText").innerText = percentage.toFixed(1) + "%";
+
+    updateTable();
+    updateChart();
+    updateSuggestions();
+    updateMonthlyBudget();
+    updateMonthlyReport();
+    renderBills();
+}
+
+/* ================= TRANSACTION TABLE ================= */
+
+function updateTable(){
+
+    let table = $("transactionTable");
+    table.innerHTML = "";
+
+    let search = $("searchInput").value.toLowerCase();
+    let filter = $("transactionFilter").value;
+
+    let filtered = transactions.filter(t => {
+
+        let matchesSearch =
+            (t.name + " " + t.category + " " + t.type)
+            .toLowerCase().includes(search);
+
+        let matchesFilter =
+            filter === "All" || t.type === filter;
+
+        return matchesSearch && matchesFilter;
+
+    });
+
+    if(filtered.length === 0){
+        let row = table.insertRow();
+        let cell = row.insertCell();
+        cell.colSpan = 6;
+        cell.innerText = "No transactions found.";
+        return;
+    }
+
+    filtered.forEach(function(transaction){
+
+        let index = transactions.indexOf(transaction);
+        let row = table.insertRow();
+
+        row.insertCell(0).innerText = transaction.date || "-";
+
+        let typeCell = row.insertCell(1);
+        typeCell.innerText = transaction.type;
+        typeCell.style.color =
+            transaction.type === "Income" ? "green" : "red";
+
+        row.insertCell(2).innerText = transaction.name;
+        row.insertCell(3).innerText = transaction.category;
+        row.insertCell(4).innerText = money(transaction.amount);
+
+        let deleteCell = row.insertCell(5);
+        let button = document.createElement("button");
+
+        button.innerText = "Delete";
+        button.className = "delete-btn";
+        button.onclick = function(){
+            deleteTransaction(index);
+        };
+
+        deleteCell.appendChild(button);
+    });
+}
+
+/* ================= DELETE TRANSACTION ================= */
+
+function deleteTransaction(index){
+
+    if(!confirm("Are you sure you want to delete this transaction?")){
+        return;
+    }
+
+    let transaction = transactions[index];
+
+    if(transaction.type === "Income"){
+
+        income -= Number(transaction.amount);
+
+    }else{
+
+        let expenseIndex = expenses.findIndex(item =>
+            item.name === transaction.name &&
+            Number(item.amount) === Number(transaction.amount) &&
+            item.category === transaction.category &&
+            (item.date || "") === (transaction.date || "")
+        );
+
+        if(expenseIndex !== -1){
+            expenses.splice(expenseIndex,1);
+        }
+    }
+
+    transactions.splice(index,1);
+
+    saveData();
+    updateDashboard();
+}
+
+/* ================= SMART SUGGESTIONS ================= */
+
+function updateSuggestions(){
+
+    let suggestionsBox = $("suggestions");
+
+    if(expenses.length === 0){
+        suggestionsBox.innerHTML =
+            '<p class="no-suggestion">Add some expenses to receive spending suggestions.</p>';
+        return;
+    }
+
+    let categoryTotals = {};
+
+    expenses.forEach(function(expense){
+
+        if(!categoryTotals[expense.category]){
+            categoryTotals[expense.category] = 0;
+        }
+
+        categoryTotals[expense.category] += Number(expense.amount);
+
+    });
+
+    let totalExpense = Object.values(categoryTotals)
+        .reduce((sum,amount) => sum + amount,0);
+
+    let sortedCategories = Object.entries(categoryTotals)
+        .sort((a,b) => b[1]-a[1]);
+
+    let suggestions = [];
+
+    sortedCategories.forEach(function(item){
+
+        let category = item[0];
+        let amount = item[1];
+        let percentage = (amount / totalExpense) * 100;
+
+        if(percentage >= 50){
+            suggestions.push(
+                "Your " + category + " expenses are " +
+                percentage.toFixed(1) +
+                "% of your total spending. Review this category and reduce non-essential expenses."
+            );
+        }else if(percentage >= 30){
+            suggestions.push(
+                category + " is a significant part of your spending (" +
+                percentage.toFixed(1) +
+                "%). Consider setting a monthly limit."
+            );
+        }
+
+    });
+
+    if(suggestions.length === 0){
+        suggestions.push(
+            "Your highest spending category is " +
+            sortedCategories[0][0] +
+            ". Keep tracking it and review unnecessary expenses."
+        );
+    }
+
+    suggestionsBox.innerHTML = "";
+
+    suggestions.forEach(function(message){
+
+        let item = document.createElement("div");
+        item.className = "suggestion-item";
+        item.innerText = "💡 " + message;
+        suggestionsBox.appendChild(item);
+
+    });
+}
+
+/* ================= EXPENSE CHART ================= */
+
+function updateChart(){
+
+    let categoryTotals = {};
+
+    expenses.forEach(function(expense){
+
+        if(!categoryTotals[expense.category]){
+            categoryTotals[expense.category] = 0;
+        }
+
+        categoryTotals[expense.category] += Number(expense.amount);
+
+    });
+
+    let labels = Object.keys(categoryTotals);
+    let values = Object.values(categoryTotals);
+
+    if(chart){
+        chart.destroy();
+    }
+
+    chart = new Chart($("expenseChart"),{
+
+        type:"pie",
+
+        data:{
+            labels:labels,
+            datasets:[{
+                data:values,
+                backgroundColor:[
+                    "#5b63e8","#16a36a","#f5a623",
+                    "#e44d62","#25a8d8","#9b59b6",
+                    "#e67e22","#7f8c8d"
+                ]
+            }]
+        },
+
+        options:{
+            responsive:true,
+            plugins:{
+                legend:{position:"bottom"}
+            }
+        }
+
+    });
+}
+
+/* ================= MONTHLY REPORT ================= */
+
+function updateMonthlyReport(){
+
+    let month = $("reportMonth").value || currentMonth();
+
+    let monthTransactions = transactions.filter(t =>
+        t.date && t.date.startsWith(month)
+    );
+
+    let reportIncome = 0;
+    let reportExpense = 0;
+
+    monthTransactions.forEach(t => {
+
+        if(t.type === "Income"){
+            reportIncome += Number(t.amount);
+        }else{
+            reportExpense += Number(t.amount);
+        }
+
+    });
+
+    $("reportIncome").innerText = money(reportIncome);
+    $("reportExpense").innerText = money(reportExpense);
+    $("reportBalance").innerText = money(reportIncome-reportExpense);
+}
+
+$("reportMonth").addEventListener("change",updateMonthlyReport);
+
+/* ================= CSV EXPORT ================= */
+
+function exportCSV(){
+
+    if(transactions.length === 0){
+        alert("No transactions available to export.");
+        return;
+    }
+
+    let rows = [
+        ["Date","Type","Name","Category","Amount"]
+    ];
+
+    transactions.forEach(t => {
+        rows.push([
+            t.date || "",
+            t.type,
+            t.name,
+            t.category,
+            t.amount
+        ]);
+    });
+
+    let csv = rows.map(row =>
+        row.map(value =>
+            '"' + String(value ?? "").replace(/"/g,'""') + '"'
+        ).join(",")
+    ).join("\n");
+
+    let blob = new Blob(["\uFEFF"+csv],{
+        type:"text/csv;charset=utf-8;"
+    });
+
+    let url = URL.createObjectURL(blob);
+    let link = document.createElement("a");
+
+    link.href = url;
+    link.download = "Budget_Planner_Report.csv";
+    link.click();
+
+    URL.revokeObjectURL(url);
+}
+
+/* ================= DARK MODE ================= */
+
+function toggleDark(){
+
+    document.body.classList.toggle("dark");
+
+    let isDark = document.body.classList.contains("dark");
+
+    localStorage.setItem("budgetDarkMode",isDark ? "yes" : "no");
+}
+
+function loadTheme(){
+
+    if(localStorage.getItem("budgetDarkMode") === "yes"){
+        document.body.classList.add("dark");
+    }
+}
+
+/* ================= BILL REMINDERS ================= */
+
+function addBill(){
+
+    let name = $("billName").value.trim();
+    let amount = Number($("billAmount").value);
+    let date = $("billDate").value;
+
+    if(!name || !Number.isFinite(amount) || amount <= 0 || !date){
+        alert("Please enter valid bill details.");
+        return;
+    }
+
+    bills.push({
+        id:Date.now()+Math.random(),
+        name:name,
+        amount:amount,
+        date:date
+    });
+
+    $("billName").value = "";
+    $("billAmount").value = "";
+    $("billDate").value = today();
+
+    saveData();
+    renderBills();
+}
+
+function renderBills(){
+
+    let list = $("billList");
+    list.innerHTML = "";
+
+    if(bills.length === 0){
+        list.innerText = "No bill reminders added.";
+        $("billAlert").innerHTML = "";
+        return;
+    }
+
+    let dueBills = 0;
+
+    bills.sort((a,b) => a.date.localeCompare(b.date));
+
+    bills.forEach(function(bill){
+
+        let days = Math.ceil(
+            (new Date(bill.date+"T00:00:00") -
+             new Date(today()+"T00:00:00")) / 86400000
+        );
+
+        let status;
+
+        if(days < 0){
+            status = "Overdue";
+            dueBills++;
+        }else if(days === 0){
+            status = "Due Today";
+            dueBills++;
+        }else if(days <= 3){
+            status = "Due Soon";
+        }else{
+            status = "Upcoming";
+        }
+
+        let item = document.createElement("div");
+        item.className = "reminder-item";
+
+        let details = document.createElement("div");
+        details.innerText =
+            bill.name + " | " + money(bill.amount) +
+            " | Due: " + bill.date + " | " + status;
+
+        let remove = document.createElement("button");
+        remove.innerText = "Remove";
+        remove.className = "small-btn";
+        remove.style.background = "#dc3545";
+
+        remove.onclick = function(){
+
+            bills = bills.filter(b => b.id !== bill.id);
+
+            saveData();
+            renderBills();
+
+        };
+
+        item.appendChild(details);
+        item.appendChild(remove);
+        list.appendChild(item);
+
+    });
+
+    $("billAlert").innerHTML = "";
+
+    if(dueBills > 0){
+        $("billAlert").innerHTML =
+            '<div class="notice">🔔 You have ' +
+            dueBills +
+            ' bill(s) due today or overdue. Check your reminders.</div>';
+    }
+}
+
+/* ================= LOCAL STORAGE ================= */
+
+function saveData(){
+
+    localStorage.setItem("budgetIncome",income);
+    localStorage.setItem("budgetExpenses",JSON.stringify(expenses));
+    localStorage.setItem("budgetGoal",savingsGoal);
+    localStorage.setItem("budgetTransactions",JSON.stringify(transactions));
+
+    localStorage.setItem("budgetMonthlyLimit",monthlyBudget);
+    localStorage.setItem("budgetBills",JSON.stringify(bills));
+}
+
+function loadData(){
+
+    income = Number(localStorage.getItem("budgetIncome")) || 0;
+
+    expenses = JSON.parse(
+        localStorage.getItem("budgetExpenses") || "[]"
+    );
+
+    savingsGoal = Number(
+        localStorage.getItem("budgetGoal")
+    ) || 0;
+
+    transactions = JSON.parse(
+        localStorage.getItem("budgetTransactions") || "[]"
+    );
+
+    monthlyBudget = Number(
+        localStorage.getItem("budgetMonthlyLimit")
+    ) || 0;
+
+    bills = JSON.parse(
+        localStorage.getItem("budgetBills") || "[]"
+    );
+
+    // Add IDs and dates to older transactions where needed
+    transactions.forEach(t => {
+        if(!t.id) t.id = Date.now()+Math.random();
+        if(!t.date) t.date = "";
+    });
+
+    $("monthlyBudget").value = monthlyBudget || "";
+    $("savingsGoal").value = savingsGoal || "";
+
+    loadTheme();
+    updateDashboard();
+}
+
+</script>
+</body>
+</html>
